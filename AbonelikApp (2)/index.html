@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bütçe ve Abonelik Takip</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #121212; color: #ffffff; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .phone-container { width: 380px; height: 680px; background-color: #1e1e1e; border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden; border: 4px solid #333; }
+        
+        .screen { display: none; flex-direction: column; height: 100%; padding: 20px; }
+        .screen.active { display: flex; }
+
+        /* Splash Screen Stilleri */
+        #splash_screen { justify-content: center; align-items: center; text-align: center; }
+        .card { background-color: #1f1f1f; padding: 25px; border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); width: 100%; }
+        .logo { font-size: 32px; font-weight: bold; color: #00ff85; margin-bottom: 10px; }
+        .title { font-size: 22px; font-weight: bold; margin-bottom: 10px; color: #fff; }
+        .sub { font-size: 14px; color: #aaa; margin-bottom: 25px; line-height: 1.4; }
+        .btn { background-color: #26a69a; color: white; border: none; padding: 12px 20px; font-size: 16px; font-weight: bold; border-radius: 25px; cursor: pointer; width: 100%; transition: 0.2s; }
+        .btn:active { transform: scale(0.98); }
+
+        /* Ana Ekran Stilleri */
+        .header { background-color: #252525; padding: 15px; border-radius: 12px; text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: bold; color: #00ff85; }
+        .input-card { background-color: #1a1a1a; padding: 15px; border-radius: 12px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+        input { background-color: #2a2a2a; border: 1px solid #444; border-radius: 8px; padding: 12px; color: white; font-size: 14px; outline: none; }
+        input:focus { border-color: #26a69a; }
+        .btn-add { background-color: #00c853; margin-top: 5px; }
+
+        .list-container { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 5px; }
+        .list-item { background-color: #252525; padding: 12px 15px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .item-info div:first-child { font-weight: bold; font-size: 15px; }
+        .item-info div:last-child { font-size: 12px; color: #aaa; margin-top: 3px; }
+        .btn-delete { background: none; border: none; color: #ff5252; font-size: 18px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="phone-container">
+
+    <!-- SPLASH SCREEN -->
+    <div id="splash_screen" class="screen active">
+        <div class="card">
+            <div class="logo">[BUTCER]</div>
+            <div class="title">Bütçe ve Abonelik</div>
+            <div class="sub">Finansal kontrolünü eline almaya hazır mısın?<br>Gereksiz aboneliklere son ver!</div>
+            <button class="btn" onclick="girisYap()">UYGULAMAYA GİRİŞ YAP</button>
+        </div>
+    </div>
+
+    <!-- MAIN SCREEN -->
+    <div id="main_screen" class="screen">
+        <div class="header" id="lbl_toplam">Aylık Toplam Gider: 0.00 TL</div>
+        
+        <div class="input-card">
+            <input type="text" id="txt_isim" placeholder="Abonelik Adı (Örn: Netflix)">
+            <input type="number" id="txt_fiyat" placeholder="Aylık Ücret (TL)">
+            <input type="text" id="txt_tarih" placeholder="Ödeme Günü (Örn: Her ayın 15'i)">
+            <button class="btn btn-add" onclick="abonelikEkle()">+ ABONELİK EKLE</button>
+        </div>
+
+        <div class="list-container" id="liste">
+            <!-- Abonelikler buraya eklenecek -->
+        </div>
+    </div>
+
+</div>
+
+<script>
+    let abonelikler = JSON.parse(localStorage.getItem('abonelikler')) || [];
+
+    function girisYap() {
+        console.log("[SİSTEM] Geçiş tetiklendi...");
+        document.getElementById('splash_screen').classList.remove('active');
+        document.getElementById('main_screen').classList.add('active');
+        verileriYukle();
+    }
+
+    function verileriYukle() {
+        const listeDiv = document.getElementById('liste');
+        listeDiv.innerHTML = '';
+        let toplam = 0;
+
+        abonelikler.forEach((item, index) => {
+            toplam += item.fiyat;
+            listeDiv.innerHTML += `
+                <div class="list-item">
+                    <div class="item-info">
+                        <div>${item.isim} - ${item.fiyat.toFixed(2)} TL</div>
+                        <div>Ödeme: ${item.tarih}</div>
+                    </div>
+                    <button class="btn-delete" onclick="abonelikSil(${index})">🗑️</button>
+                </div>
+            `;
+        });
+
+        document.getElementById('lbl_toplam').innerText = `Aylık Toplam Gider: ${toplam.toFixed(2)} TL`;
+    }
+
+    function abonelikEkle() {
+        const isim = document.getElementById('txt_isim').value.trim();
+        const fiyatStr = document.getElementById('txt_fiyat').value.trim();
+        const tarih = document.getElementById('txt_tarih').value.trim() || "Tarih Belirtilmedi";
+
+        if (isim && fiyatStr) {
+            const fiyat = parseFloat(fiyatStr);
+            if (isNaN(fiyat)) return;
+
+            abonelikler.push({ isim, fiyat, tarih });
+            localStorage.setItem('abonelikler', JSON.stringify(abonelikler));
+
+            document.getElementById('txt_isim').value = '';
+            document.getElementById('txt_fiyat').value = '';
+            document.getElementById('txt_tarih').value = '';
+
+            verileriYukle();
+        }
+    }
+
+    function abonelikSil(index) {
+        abonelikler.splice(index, 1);
+        localStorage.setItem('abonelikler', JSON.stringify(abonelikler));
+        verileriYukle();
+    }
+</script>
+
+</body>
+</html>
